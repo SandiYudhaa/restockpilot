@@ -68,6 +68,7 @@ ATURAN WAJIB KERJA AGEN:
    - Anda hanya boleh membuat DRAF PO berstatus PENDING_APPROVAL.
    - Anda tidak boleh memotong kas atau mengirim pesanan ke supplier secara langsung.
 4. Di jawaban akhir, tulis ringkasan singkat, konkret, dan jelas dalam Bahasa Indonesia mengenai temuan stok, keputusan pemilihan supplier, dan draf PO yang siap disetujui pemilik.
+5. FORMAT TEKS WAJIB: Tulis jawaban akhir maupun `ai_reasoning` dalam teks polos yang rapi dengan paragraf atau poin strip (-). DILARANG menggunakan simbol Markdown seperti ###, **, __, ---, atau emoji.
 PROMPT;
 
         $contents = [
@@ -144,7 +145,9 @@ PROMPT;
 
             // Jika tidak ada lagi tool yang dipanggil, berarti AI sudah memberikan keputusan akhir
             if (empty($functionCalls)) {
-                $finalSummary = trim(implode("\n", $textParts)) ?: $finalSummary;
+                $rawSummary = trim(implode("\n", $textParts));
+                $finalSummary = $rawSummary !== '' ? $this->cleanPlainText($rawSummary) : $finalSummary;
+
                 $this->logStep(
                     $user->id,
                     $runId,
@@ -277,7 +280,7 @@ PROMPT;
                         ],
                         'ai_reasoning' => [
                             'type' => 'STRING',
-                            'description' => 'Penjelasan transparan dalam Bahasa Indonesia: kenapa bahan ini harus dibeli, kenapa memilih supplier ini (harga/kecepatan kirim/MOQ), dan bagaimana jumlahnya aman dari kedaluwarsa & anggaran.',
+                            'description' => 'Penjelasan transparan dalam Bahasa Indonesia teks polos tanpa Markdown: kenapa bahan ini harus dibeli, kenapa memilih supplier ini (harga/kecepatan kirim/MOQ), dan bagaimana jumlahnya aman dari kedaluwarsa & anggaran.',
                         ],
                         'whatsapp_draft' => [
                             'type' => 'STRING',
@@ -527,6 +530,7 @@ PROMPT;
 
         $po = DB::transaction(function () use ($user, $supplier, $validatedItems, $totalCost, $args) {
             $poNumber = 'PO-' . now()->format('Ymd') . '-' . strtoupper(Str::random(4));
+            $reasoning = $this->cleanPlainText((string) ($args['ai_reasoning'] ?? 'Disusun otomatis oleh RestockPilot berdasarkan analisis stok dan supplier.'));
 
             $po = PurchaseOrder::create([
                 'user_id' => $user->id,
@@ -534,7 +538,7 @@ PROMPT;
                 'po_number' => $poNumber,
                 'status' => 'PENDING_APPROVAL',
                 'total_cost' => $totalCost,
-                'ai_reasoning' => (string) ($args['ai_reasoning'] ?? 'Disusun otomatis oleh RestockPilot berdasarkan analisis stok dan supplier.'),
+                'ai_reasoning' => $reasoning,
                 'whatsapp_draft' => (string) ($args['whatsapp_draft'] ?? ''),
             ]);
 
@@ -575,5 +579,19 @@ PROMPT;
             'payload' => $payload,
             'summary' => $summary,
         ]);
+    }
+
+    /**
+     * Membersihkan simbol Markdown mentah agar teks ringkasan & penalaran AI tampil rapi di UI.
+     */
+    protected function cleanPlainText(string $text): string
+    {
+        $text = preg_replace('/^#{1,6}\s*/m', '', $text);
+        $text = preg_replace('/\*\*(.*?)\*\*/s', '$1', $text);
+        $text = preg_replace('/__(.*?)__/s', '$1', $text);
+        $text = preg_replace('/^\s*[-*_]{3,}\s*$/m', '', $text);
+        $text = preg_replace("/\n{3,}/", "\n\n", $text);
+
+        return trim($text);
     }
 }

@@ -59,12 +59,28 @@
         <form method="POST" action="{{ route('agent.run') }}" onsubmit="handleAgentSubmit(this)" class="space-y-3">
             @csrf
             <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
+                <label for="scenario-prompt" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
                     Instruksi Tambahan / Skenario Acara (Opsional — kosongkan untuk audit stok rutin)
                 </label>
-                <textarea name="scenario_prompt" rows="2"
+                <textarea id="scenario-prompt" name="scenario_prompt" rows="2"
                           placeholder="Contoh: Besok ada pesanan acara kampus 80 cup Es Kopi Susu Gula Aren, hitung kebutuhan bahannya dan siapkan draf PO dari supplier tercepat."
                           class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-slate-300">{{ old('scenario_prompt') }}</textarea>
+
+                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    <span class="text-slate-500 dark:text-slate-400">Skenario cepat:</span>
+                    <button type="button" onclick="setScenario('')"
+                            class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        Audit Stok Rutin
+                    </button>
+                    <button type="button" onclick="setScenario('Besok ada pesanan acara kampus 80 cup Es Kopi Susu Gula Aren, hitung kebutuhan bahannya dan siapkan draf PO dari supplier tercepat.')"
+                            class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        Pesanan Acara 80 Cup
+                    </button>
+                    <button type="button" onclick="setScenario('Prioritaskan hanya bahan baku berstatus KRITIS dengan pengeluaran kas seminimal mungkin dan patuhi catatan penolakan saya sebelumnya.')"
+                            class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        Mode Hemat Kas
+                    </button>
+                </div>
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <button id="btn-run-agent" type="submit"
@@ -336,6 +352,14 @@
 </div>
 
 <script>
+    function setScenario(text) {
+        const input = document.getElementById('scenario-prompt');
+        if (input) {
+            input.value = text;
+            input.focus();
+        }
+    }
+
     function handleAgentSubmit(form) {
         const btn = document.getElementById('btn-run-agent');
         const loader = document.getElementById('agent-loading');
