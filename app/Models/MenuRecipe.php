@@ -6,5 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class MenuRecipe extends Model
 {
-    //
+    protected $fillable = ['menu_id', 'ingredient_id', 'quantity_needed'];
+
+    public function menu() { return $this->belongsTo(Menu::class); }
+    public function ingredient() { return $this->belongsTo(Ingredient::class); }
 }

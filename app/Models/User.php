@@ -20,6 +20,9 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'business_name',
+        'available_cash_budget',
+        'whatsapp_number',
         'email',
         'password',
     ];
@@ -44,6 +47,37 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'available_cash_budget' => 'decimal:2',
         ];
+    }
+
+    public function ingredients()
+    {
+        return $this->hasMany(Ingredient::class);
+    }
+
+    public function suppliers()
+    {
+        return $this->hasMany(Supplier::class);
+    }
+
+    public function menus()
+    {
+        return $this->hasMany(Menu::class);
+    }
+
+    public function salesTransactions()
+    {
+        return $this->hasMany(SalesTransaction::class);
+    }
+
+    public function purchaseOrders()
+    {
+        return $this->hasMany(PurchaseOrder::class);
+    }
+
+    public function agentActionLogs()
+    {
+        return $this->hasMany(AgentActionLog::class);
     }
 }
