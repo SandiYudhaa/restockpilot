@@ -26,8 +26,11 @@ class RestockAgentService
      */
     public function runProcurementAnalysis(User $user, ?string $scenarioPrompt = null): array
     {
+        // Cegah timeout PHP saat agen melakukan beberapa putaran pemanggilan tool
+        @set_time_limit(120);
+
         $apiKey = config('services.gemini.api_key');
-        $model = config('services.gemini.model', 'gemini-2.5-flash');
+        $model = config('services.gemini.model', 'gemini-3.5-flash-lite');
 
         if (empty($apiKey)) {
             throw new RuntimeException('GEMINI_API_KEY belum diisi di file .env.');
@@ -80,7 +83,11 @@ PROMPT;
         $finalSummary = 'Analisis selesai dijalankan.';
 
         for ($step = 1; $step <= $maxIterations; $step++) {
-            $response = Http::timeout(45)
+            $response = Http::connectTimeout(20)
+                ->timeout(60)
+                ->withOptions([
+                    'force_ip_resolve' => 'v4',
+                ])
                 ->withHeaders([
                     'x-goog-api-key' => $apiKey,
                     'Content-Type' => 'application/json',
@@ -111,19 +118,29 @@ PROMPT;
                 break;
             }
 
-            // Simpan turn model secara utuh agar thoughtSignature & functionCall tetap sinkron
-            $contents[] = $modelContent;
-
             $functionCalls = [];
             $textParts = [];
 
-            foreach ($modelContent['parts'] as $part) {
+            foreach ($modelContent['parts'] as &$part) {
                 if (isset($part['functionCall'])) {
-                    $functionCalls[] = $part['functionCall'];
+                    $rawArgs = $part['functionCall']['args'] ?? [];
+                    $functionCalls[] = [
+                        'name' => $part['functionCall']['name'],
+                        'args' => is_array($rawArgs) ? $rawArgs : [],
+                    ];
+
+                    // Pastikan args kosong dikirim balik ke Gemini sebagai JSON object {}, bukan list []
+                    if (empty($rawArgs)) {
+                        $part['functionCall']['args'] = new \stdClass();
+                    }
                 } elseif (isset($part['text'])) {
                     $textParts[] = $part['text'];
                 }
             }
+            unset($part);
+
+            // Simpan turn model secara utuh agar thoughtSignature & functionCall tetap sinkron
+            $contents[] = $modelContent;
 
             // Jika tidak ada lagi tool yang dipanggil, berarti AI sudah memberikan keputusan akhir
             if (empty($functionCalls)) {
